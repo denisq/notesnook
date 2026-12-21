@@ -86,28 +86,35 @@ export async function writeEncryptedFile(
   });
 
   const { iv, stream } = await NNCrypto.createEncryptionStream(key);
-  await file
-    .stream()
-    .pipeThrough(
-      new ChunkedStream(
-        CHUNK_SIZE,
-        isFeatureSupported("opfs") ? "copy" : "nocopy"
-      )
-    )
-    .pipeThrough(new IntoChunks(file.size))
-    .pipeThrough(stream)
-    .pipeThrough(
-      new ProgressStream((totalRead, done) =>
-        reportProgress(
-          {
-            total: file.size,
-            loaded: done ? file.size : totalRead
-          },
-          { type: "encrypt", hash, file }
+  try {
+    await file
+      .stream()
+      .pipeThrough(
+        new ChunkedStream(
+          CHUNK_SIZE,
+          isFeatureSupported("opfs") ? "copy" : "nocopy"
         )
       )
-    )
-    .pipeTo(fileHandle.writeable);
+      .pipeThrough(new IntoChunks(file.size))
+      .pipeThrough(stream)
+      .pipeThrough(
+        new ProgressStream((totalRead, done) =>
+          reportProgress(
+            {
+              total: file.size,
+              loaded: done ? file.size : totalRead
+            },
+            { type: "encrypt", hash, file }
+          )
+        )
+      )
+      .pipeTo(fileHandle.writeable);
+  } catch (e) {
+    await fileHandle.delete();
+    if (e instanceof Error && e.name === "QuotaExceededError")
+      throw new Error(strings.notEnoughStorageSpace());
+    throw e;
+  }
 
   if (!(await exists(fileHandle))) {
     await fileHandle.delete();
@@ -251,7 +258,10 @@ async function uploadFile(
   // if file already exists on the server, we just return true
   // we don't reupload the file i.e. overwriting is not possible.
   const uploadedFileSize = await getUploadedFileSize(filename);
-  if (uploadedFileSize === -1) return false;
+  if (uploadedFileSize === -1) {
+    if (navigator.onLine === false) showNetworkError();
+    return false;
+  }
   if (uploadedFileSize > 0 && uploadedFileSize === (await fileHandle.size()))
     return true;
 
@@ -275,6 +285,10 @@ async function uploadFile(
     console.error(e);
     reportProgress(undefined, { type: "upload", hash: filename });
     const error = toS3Error(e);
+    if (isNetworkError(e)) {
+      showNetworkError();
+      return false;
+    }
     if (
       [
         "NoSuchKey",
@@ -380,7 +394,9 @@ async function multiPartUploadFile(
   onUploadProgress();
   const queue = newQueue(4);
   const uploads: Promise<void>[] = [];
-  for (let i = uploadedChunks.length; i < TOTAL_PARTS; ++i) {
+  const completedParts = new Set(uploadedChunks.map((c) => c.PartNumber));
+  for (let i = 0; i < TOTAL_PARTS; ++i) {
+    if (completedParts.has(i + 1)) continue;
     const from = i * UPLOAD_PART_REQUIRED_CHUNKS;
     const length = Math.min(
       fileHandle.chunks.length - from,
@@ -830,6 +846,23 @@ function showError(error: S3Error, message?: string) {
   showToast(
     "error",
     error.Code === "UNKNOWN" ? message : `[${error.Code}] ${message}`
+  );
+}
+
+function isNetworkError(e: unknown): boolean {
+  if (e instanceof WrappedError) return isNetworkError(e.error);
+  if (navigator.onLine === false) return true;
+  return (
+    axios.isAxiosError(e) &&
+    (e.code === "ERR_NETWORK" || !e.response) &&
+    !axios.isCancel(e)
+  );
+}
+
+function showNetworkError() {
+  showToast(
+    "error",
+    `${strings.uploadFailed()}: ${strings.uploadNetworkError()}`
   );
 }
 

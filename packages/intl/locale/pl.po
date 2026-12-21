@@ -2775,6 +2775,10 @@ msgstr "Usuwanie tagów"
 msgid "Description"
 msgstr "Opis"
 
+#: src/strings.ts:3286
+msgid "Description is required"
+msgstr ""
+
 #: src/strings.ts:1909
 msgid "Desktop app"
 msgstr "Aplikacja desktopowa"
@@ -3673,6 +3677,10 @@ msgstr "Przekroczono limit rozmiaru pliku. Przejdź na wyższy plan."
 msgid "File too big"
 msgstr "Plik zbyt duży"
 
+#: src/strings.ts:3289
+msgid "File upload failed"
+msgstr "Nie udało się przesłać pliku"
+
 #: src/strings.ts:3182
 msgid "files totaling {storage}"
 msgstr "plików o łącznym rozmiarze {storage}"
@@ -4514,6 +4522,14 @@ msgstr "Ostatnie"
 msgid "Last edited at"
 msgstr "Ostatnia edycja"
 
+#: src/strings.ts:3284
+msgid "Last full backup: {date}"
+msgstr ""
+
+#: src/strings.ts:3285
+msgid "Last partial backup: {date}"
+msgstr ""
+
 #: src/strings.ts:2469
 msgid "Last used on"
 msgstr "Ostatnio użyto"
@@ -5182,6 +5198,10 @@ msgstr "Nowo utworzone notatki nie będą skategoryzowane"
 msgid "Next"
 msgstr "Dalej"
 
+#: src/strings.ts:3280
+msgid "Next full backup: {date}"
+msgstr ""
+
 #: src/strings.ts:2174
 msgid "Next match"
 msgstr "Następne dopasowanie"
@@ -5189,6 +5209,10 @@ msgstr "Następne dopasowanie"
 #: src/strings.ts:2857
 msgid "Next month"
 msgstr "W następnym miesiącu"
+
+#: src/strings.ts:3281
+msgid "Next partial backup: {date}"
+msgstr ""
 
 #: src/strings.ts:2220
 msgid "Next tab"
@@ -5302,6 +5326,10 @@ msgstr "Brak"
 #: src/strings.ts:1832
 msgid "Normal mode"
 msgstr "Tryb normalny"
+
+#: src/strings.ts:3288
+msgid "Not enough storage space available. Free up some space and try again."
+msgstr ""
 
 #: src/strings.ts:3135
 msgid "Not found"
@@ -8054,6 +8082,10 @@ msgstr "Przypomnienie rozpocznie się {date} o {time}."
 msgid "The security key for unlocking the app. This is the most secure method."
 msgstr "Klucz bezpieczeństwa do odblokowania aplikacji. To najbezpieczniejsza metoda."
 
+#: src/strings.ts:3291
+msgid "The upload was interrupted by a network problem. It will retry automatically when your connection is back."
+msgstr "Przesyłanie zostało przerwane z powodu problemu z siecią. Ponowna próba nastąpi automatycznie po przywróceniu połączenia."
+
 #: src/strings.ts:1522
 msgid "The URL you have given ({url}) does not point to the {server}."
 msgstr "Podany adres URL ({url}) nie wskazuje na {server}."
@@ -8077,6 +8109,10 @@ msgstr "Ta operacja jest NIEODWRACALNA."
 #: src/strings.ts:155
 msgid "This device"
 msgstr "To urządzenie"
+
+#: src/strings.ts:3292
+msgid "This discount code is invalid or has expired."
+msgstr ""
 
 #: src/strings.ts:1563
 msgid "This error can be fixed by rebuilding the search index. This action won't result in any kind of data loss."
