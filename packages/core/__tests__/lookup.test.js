@@ -46,6 +46,48 @@ test("search notes", () =>
     expect(await db.lookup.notes("hb kb ch").ids()).toHaveLength(1);
   }));
 
+test("search notes with unbalanced quotes", () =>
+  noteTest({
+    content: { type: "tiptap", data: `<p>he said "hello" to the world</p>` }
+  }).then(async ({ db }) => {
+    expect(await db.lookup.notes('"hello').ids()).toHaveLength(1);
+    expect(await db.lookup.notes('hello"').ids()).toHaveLength(1);
+    expect(await db.lookup.notes('said "hello').ids()).toHaveLength(1);
+  }));
+
+test("search notes with short terms in boolean queries", () =>
+  databaseTest().then(async (db) => {
+    const notes = {
+      world: await db.notes.add({
+        title: "first",
+        content: { type: "tiptap", data: "<p>hello world</p>" }
+      }),
+      onyx: await db.notes.add({
+        title: "second",
+        content: { type: "tiptap", data: "<p>the onyx stone</p>" }
+      }),
+      helloOnyx: await db.notes.add({
+        title: "third",
+        content: { type: "tiptap", data: "<p>hello onyx</p>" }
+      }),
+      title: await db.notes.add({
+        title: "yx in title",
+        content: { type: "tiptap", data: "<p>nothing here</p>" }
+      })
+    };
+    const search = async (query) => (await db.lookup.notes(query).ids()).sort();
+    const ids = (...keys) => keys.map((key) => notes[key]).sort();
+
+    expect(await search("yx")).toEqual(ids("onyx", "helloOnyx", "title"));
+    expect(await search("yx OR world")).toEqual(
+      ids("world", "onyx", "helloOnyx", "title")
+    );
+    expect(await search("yx hello")).toEqual(ids("helloOnyx"));
+    expect(await search("hello NOT yx")).toEqual(ids("world"));
+    expect(await search("yx NOT stone")).toEqual(ids("helloOnyx", "title"));
+    expect(await search("hello yx OR stone")).toEqual(ids("onyx", "helloOnyx"));
+  }));
+
 test("search notes (remove diacritics)", () =>
   noteTest({
     content: {
@@ -158,6 +200,32 @@ describe("notesWithHighlighting", () => {
       expect(item.item.content[0][0].suffix.includes("&nbsp;")).toBe(false);
     }));
 
+  test("search should return each matching note once with many matches", () =>
+    databaseTest().then(async (db) => {
+      const ids = [];
+      for (let i = 0; i < 2000; ++i)
+        ids.push(
+          await db.notes.add({
+            title: `cafe ${i}`,
+            content: { type: "tiptap", data: "<p>cafe</p>" }
+          })
+        );
+
+      for (const sortOptions of [
+        undefined,
+        { sortBy: "dateCreated", sortDirection: "asc" }
+      ]) {
+        const result = await db.lookup.notesWithHighlighting(
+          "cafe",
+          db.notes.all,
+          sortOptions
+        );
+        const found = await result.ids();
+        expect(found).toHaveLength(ids.length);
+        expect(new Set(found).size).toBe(ids.length);
+      }
+    }), 30000);
+
   test("search notes with parentheses in query should load the item", () =>
     noteTest({
       title: "(with parantheses)"
@@ -207,6 +275,49 @@ describe("notesWithHighlighting", () => {
       expect(item.content[0][0].prefix).toBe("<img src=x onerror=alert(1)> ");
     }));
 
+  test("search notes with unbalanced quotes should highlight the match", () =>
+    noteTest({
+      title: "quotes",
+      content: {
+        type: "tiptap",
+        data: `<p>he said "hello" to the world</p>`
+      }
+    }).then(async ({ db }) => {
+      for (const query of ['"hello', 'hello"']) {
+        const filtered = await db.lookup.notesWithHighlighting(
+          query,
+          db.notes.all
+        );
+        const item = await filtered.item(0);
+        expect(item.item).toBeDefined();
+        expect(item.item.content.length).toBeGreaterThan(0);
+      }
+    }));
+
+  test("search notes with short terms in boolean queries", () =>
+    databaseTest().then(async (db) => {
+      await db.notes.add({
+        title: "first",
+        content: { type: "tiptap", data: "<p>hello world</p>" }
+      });
+      await db.notes.add({
+        title: "second",
+        content: { type: "tiptap", data: "<p>the onyx stone</p>" }
+      });
+
+      const filtered = await db.lookup.notesWithHighlighting(
+        "yx OR world",
+        db.notes.all
+      );
+      expect(filtered.length).toBe(2);
+      const matches = [];
+      for (let i = 0; i < filtered.length; i++) {
+        const { item } = await filtered.item(i);
+        matches.push(item.content[0][0].match);
+      }
+      expect(matches.sort()).toEqual(["world", "yx"]);
+    }));
+
   test("search should be diacritic agnostic", () =>
     databaseTest().then(async (db) => {
       await db.notes.add({ title: "outdoor café" });
@@ -231,6 +342,27 @@ describe("notesWithHighlighting", () => {
         db.notes.all
       );
       expect(searchWithDiacritics.length).toBe(4);
+    }));
+
+  test("search should find text inside strikethrough (<s>) tags", () =>
+    databaseTest().then(async (db) => {
+      const id = await db.notes.add({
+        title: "Todo",
+        content: {
+          type: "tiptap",
+          data: "<p><s>Read books</s> and clean desk.</p>"
+        }
+      });
+
+      for (const query of ["Read", "clean"]) {
+        const results = await db.lookup.notesWithHighlighting(
+          query,
+          db.notes.all
+        );
+        expect(await results.ids()).toEqual([id]);
+        const item = await results.item(0);
+        expect(item.item.content.length).toBeGreaterThan(0);
+      }
     }));
 
   test("should not reuse filters (aka mutate selector) between searches", () =>
